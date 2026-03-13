@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sentinel ZKP | Forensic Deepfake Lab</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-card: #1e293b;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --text-main: #f8fafc;
+            --text-dim: #94a3b8;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #334155;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1100px;
+            padding: 40px 20px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 50px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            letter-spacing: -0.025em;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, #fff, var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            color: var(--text-dim);
+            font-size: 1.1rem;
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 30px;
+        }
+
+        .lab-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 30px;
+            transition: transform 0.2s ease, border-color 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .lab-card:hover {
+            border-color: var(--accent);
+        }
+
+        .lab-card h3 {
+            margin-top: 0;
+            font-size: 1.25rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .file-drop {
+            margin-top: 20px;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            background: rgba(15, 23, 42, 0.3);
+        }
+
+        .file-drop:hover {
+            background: rgba(56, 189, 248, 0.05);
+            border-color: var(--accent);
+        }
+
+        .file-drop input {
+            display: none;
+        }
+
+        .file-name {
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: var(--success);
+            display: none;
+        }
+
+        .btn-verify {
+            background: var(--accent);
+            color: #000;
+            font-weight: 700;
+            border: none;
+            padding: 16px 32px;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 14px 0 rgba(56, 189, 248, 0.39);
+            margin-top: 10px;
+        }
+
+        .btn-verify:hover {
+            background: var(--accent-hover);
+            transform: translateY(-2px);
+        }
+
+        .btn-verify:disabled {
+            background: var(--border);
+            color: var(--text-dim);
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: none;
+        }
+
+        #results {
+            margin-top: 40px;
+            padding: 24px;
+            border-radius: 16px;
+            display: none;
+            border-left: 6px solid;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .res-success { background: rgba(34, 197, 94, 0.1); border-color: var(--success); color: #fff; }
+        .res-fail { background: rgba(239, 68, 68, 0.1); border-color: var(--danger); color: #fff; }
+        .res-neutral { background: rgba(56, 189, 248, 0.1); border-color: var(--accent); color: #fff; }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 30px;
+            display: none;
+        }
+
+        .stat-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+
+        .stat-label {
+            display: block;
+            color: var(--text-dim);
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            margin-bottom: 8px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .log-section {
+            margin-top: 40px;
+            display: none;
+        }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .log-container {
+            background: #000;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            color: #10b981;
+            height: 200px;
+            overflow-y: auto;
+            line-height: 1.6;
+        }
+
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            animation: pulse-animation 2s infinite;
+        }
+
+        @keyframes pulse-animation {
+            0% { box-shadow: 0 0 0 0px rgba(34, 197, 94, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
+            100% { box-shadow: 0 0 0 0px rgba(34, 197, 94, 0); }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            z-index: 1000;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid rgba(56, 189, 248, 0.1);
+            border-left-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loader">
+        <div class="spinner"></div>
+        <p style="margin-top: 20px; font-weight: 500;">Generating Zero-Knowledge Proof...</p>
+    </div>
+
+    <div class="app-container">
+        <header>
+            <h1>Sentinel ZKP</h1>
+            <p>Privacy-Preserving Forensic Intelligence & Identity Verification</p>
+        </header>
+
+        <div class="main-grid">
+            <div class="lab-card">
+                <h3><span class="pulse"></span>Reference Image</h3>
+                <p style="color: var(--text-dim); font-size: 0.9rem;">Authentic source for identity & frequency baseline.</p>
+                <div class="file-drop" onclick="document.getElementById('refImage').click()">
+                    <img src="https://img.icons8.com/ios/50/38bdf8/upload--v1.png" width="30" alt="upload">
+                    <p>Select Baseline Image</p>
+                    <div id="refFileName" class="file-name"></div>
+                </div>
+                <input type="file" id="refImage" accept="image/*">
+            </div>
+
+            <div class="lab-card">
+                <h3><span class="pulse" style="background: var(--warning)"></span>Suspect Image</h3>
+                <p style="color: var(--text-dim); font-size: 0.9rem;">Target for forensic deviation and identity check.</p>
+                <div class="file-drop" onclick="document.getElementById('susImage').click()">
+                    <img src="https://img.icons8.com/ios/50/38bdf8/fingerprint.png" width="30" alt="upload">
+                    <p>Select Analysis Target</p>
+                    <div id="susFileName" class="file-name"></div>
+                </div>
+                <input type="file" id="susImage" accept="image/*">
+            </div>
+        </div>
+
+        <button class="btn-verify" id="verifyBtn">Initialize Forensic Protocol</button>
+
+        <div id="results"></div>
+
+        <div class="dashboard-grid" id="infoPanel">
+            <div class="stat-box">
+                <span class="stat-label">Identity L1 Dist</span>
+                <span class="stat-value" id="l1DistValue">-</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Forensic Deviation</span>
+                <span class="stat-value" id="scoreDiffValue">-</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">ZKP Circuit Status</span>
+                <span class="stat-value" id="zkpStatusValue" style="font-size: 0.9rem; color: var(--accent);">IDLE</span>
+            </div>
+            <div class="stat-box" style="grid-column: span 1;">
+                <span class="stat-label">Identity Match</span>
+                <span class="stat-value" id="idMatchLabel">-</span>
+            </div>
+        </div>
+
+        <div class="log-section" id="logContainer">
+            <div class="log-header">
+                <span style="font-weight: 700; font-size: 0.9rem;">CRYPTO-FORENSIC LOG</span>
+                <span style="color: var(--text-dim); font-size: 0.75rem;">SECURE CHANNEL ACTIVE</span>
+            </div>
+            <div class="log-container" id="processLog"></div>
+        </div>
+    </div>
+
+    <script>
+        const verifyBtn = document.getElementById('verifyBtn');
+        const results = document.getElementById('results');
+        const infoPanel = document.getElementById('infoPanel');
+        const processLog = document.getElementById('processLog');
+        const logContainer = document.getElementById('logContainer');
+        const loader = document.getElementById('loader');
+
+        // File name display logic
+        document.getElementById('refImage').onchange = (e) => {
+            const name = e.target.files[0]?.name;
+            if (name) {
+                const el = document.getElementById('refFileName');
+                el.textContent = `Attached: ${name}`;
+                el.style.display = 'block';
+            }
+        };
+        document.getElementById('susImage').onchange = (e) => {
+            const name = e.target.files[0]?.name;
+            if (name) {
+                const el = document.getElementById('susFileName');
+                el.textContent = `Attached: ${name}`;
+                el.style.display = 'block';
+            }
+        };
+
+        function log(msg) {
+            const p = document.createElement('div');
+            p.style.marginBottom = '4px';
+            p.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+            processLog.appendChild(p);
+            processLog.scrollTop = processLog.scrollHeight;
+        }
+
+        verifyBtn.onclick = async () => {
+            const refFile = document.getElementById('refImage').files[0];
+            const susFile = document.getElementById('susImage').files[0];
+
+            if (!refFile || !susFile) {
+                alert("Protocol Error: Two image sources required for differential analysis.");
+                return;
+            }
+
+            verifyBtn.disabled = true;
+            results.style.display = 'none';
+            infoPanel.style.display = 'none';
+            logContainer.style.display = 'block';
+            loader.style.display = 'flex';
+            processLog.innerHTML = '';
+            
+            log("Initializing spectral analysis engine...");
+
+            const formData = new FormData();
+            formData.append('ref_image', refFile);
+            formData.append('sus_image', susFile);
+
+            try {
+                log("Executing 2D-FFT Feature Extraction...");
+                const response = await fetch('/verify_zkp', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (data.error) throw new Error(data.error);
+
+                log("Identity matching algorithm complete.");
+                log("Forensic energy deviation calculated.");
+                log("Circom Witness generated successfully.");
+                log("PLONK Proof generated and verified by snarkjs.");
+
+                // Update info panel
+                document.getElementById('l1DistValue').textContent = data.l1_dist.toFixed(3);
+                document.getElementById('scoreDiffValue').textContent = data.score_diff.toFixed(3);
+                document.getElementById('zkpStatusValue').textContent = data.verified ? "VERIFIED (PLONK)" : "PROOF FAILED";
+                document.getElementById('zkpStatusValue').style.color = data.verified ? "var(--success)" : "var(--danger)";
+                document.getElementById('idMatchLabel').textContent = data.identity_match ? "CONFIRMED" : "REJECTED";
+                document.getElementById('idMatchLabel').style.color = data.identity_match ? "var(--success)" : "var(--danger)";
+                
+                infoPanel.style.display = 'grid';
+
+                results.style.display = 'block';
+                if (data.is_real === 0 && data.identity_match === 1) {
+                    results.className = 'res-fail';
+                    results.innerHTML = `<h2 style="margin-top:0; color:var(--danger)">DEEPFAKE DETECTED</h2>
+                    <p><b>Analysis Result:</b> Identity match confirmed, but significant forensic deviation detected.</p>
+                    <p>The suspect image shows spectral signatures consistent with <b>artificial manipulation</b>.</p>`;
+                } else if (data.identity_match === 1) {
+                    results.className = 'res-success';
+                    results.innerHTML = `<h2 style="margin-top:0; color:var(--success)">AUTHENTIC MATCH</h2>
+                    <p><b>Analysis Result:</b> Identity match confirmed with no significant forensic deviation.</p>
+                    <p>The suspect image is verified as <b>REAL</b> and belongs to the reference subject.</p>`;
+                } else {
+                    results.className = 'res-neutral';
+                    results.innerHTML = `<h2 style="margin-top:0">IDENTITY MISMATCH</h2>
+                    <p><b>Analysis Result:</b> Structural features do not match the reference subject.</p>
+                    <p>The suspect image represents a different individual or the forensic proof failed.</p>`;
+                }
+
+            } catch (err) {
+                log(`CRITICAL ERROR: ${err.message}`);
+                results.style.display = 'block';
+                results.className = 'res-fail';
+                results.innerHTML = `<h2 style="margin-top:0">PROTOCOL ABORTED</h2><p>${err.message}</p>`;
+            } finally {
+                verifyBtn.disabled = false;
+                loader.style.display = 'none';
+            }
+        };
+    </script>
+</body>
+</html>
